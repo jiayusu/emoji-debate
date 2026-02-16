@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Debate</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            overflow: hidden;
+        }
+
+        /* 启动界面 */
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #0a0a0a;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #topic-input {
+            width: 80%;
+            max-width: 400px;
+            padding: 16px 20px;
+            font-size: 16px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 12px;
+            color: #fff;
+            outline: none;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        #topic-input::placeholder {
+            color: #666;
+        }
+
+        #topic-input:focus {
+            border-color: #555;
+        }
+
+        #start-btn {
+            padding: 12px 32px;
+            font-size: 14px;
+            background: #fff;
+            color: #0a0a0a;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        #start-btn:hover {
+            transform: scale(1.05);
+        }
+
+        #start-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 对话界面 */
+        #chat-container {
+            height: 100vh;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+            padding: 20px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #chat-list {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-bottom: 100px;
+        }
+
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 16px;
+            max-width: 85%;
+            animation: fadeIn 0.3s ease;
+            font-size: 24px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.left {
+            align-self: flex-start;
+            background: #1a1a1a;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.right {
+            align-self: flex-end;
+            background: #2a2a2a;
+            border-bottom-right-radius: 4px;
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .message.left .avatar {
+            background: #333;
+        }
+
+        .message.right .avatar {
+            background: #444;
+        }
+
+        .content {
+            flex: 1;
+        }
+
+        /* 底部指示器 */
+        #typing-indicator {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            padding: 12px 20px;
+            background: rgba(26, 26, 26, 0.9);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #typing-indicator.visible {
+            opacity: 1;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: #666;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* 主题显示 */
+        #topic-display {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 16px;
+            background: rgba(26, 26, 26, 0.9);
+            border-radius: 20px;
+            color: #888;
+            font-size: 12px;
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #topic-display.visible {
+            opacity: 1;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 2px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+    </style>
+</head>
+<body>
+    <!-- 启动界面 -->
+    <div id="start-screen">
+        <input type="text" id="topic-input" placeholder="输入议题，例如：宇宙的意义" autofocus>
+        <button id="start-btn">开始对话</button>
+    </div>
+
+    <!-- 主题显示 -->
+    <div id="topic-display"></div>
+
+    <!-- 对话容器 -->
+    <div id="chat-container">
+        <div id="chat-list"></div>
+    </div>
+
+    <!-- 输入指示器 -->
+    <div id="typing-indicator">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+    </div>
+
+    <script>
+        const API_KEY = 'sk-JPtxiCKGmfrpc6a1pxIxwEZ8NO4tAHBSbDCuLypWbsEK01Yy';
+        const API_URL = 'https://api.moonshot.cn/v1/chat/completions';
+        const MODEL = 'moonshot-v1-8k';
+
+        const startScreen = document.getElementById('start-screen');
+        const topicInput = document.getElementById('topic-input');
+        const startBtn = document.getElementById('start-btn');
+        const chatList = document.getElementById('chat-list');
+        const chatContainer = document.getElementById('chat-container');
+        const typingIndicator = document.getElementById('typing-indicator');
+        const topicDisplay = document.getElementById('topic-display');
+
+        let topic = '';
+        let isRunning = false;
+        let currentSpeaker = 0; // 0 or 1
+        let conversationHistory = [];
+
+        const speakers = [
+            { name: 'AI-A', avatar: '🤖', side: 'left' },
+            { name: 'AI-B', avatar: '👾', side: 'right' }
+        ];
+
+        // 启动对话
+        function startDebate() {
+            topic = topicInput.value.trim();
+            if (!topic) return;
+
+            startScreen.classList.add('hidden');
+            topicDisplay.textContent = `议题：${topic}`;
+            topicDisplay.classList.add('visible');
+            
+            isRunning = true;
+            conversationHistory = [
+                { role: 'system', content: `你正在参与一个关于"${topic}"的辩论。规则：1. 你只能使用emoji（表情符号）来表达观点；2. 每次回复使用5-15个emoji，组成有意义的回应；3. 你要与对方进行有逻辑的对话，可以赞同、反驳或补充；4. 保持友好但有力的辩论风格；5. 不要输出任何文字，只输出emoji。` }
+            ];
+
+            // 开始第一轮对话
+            setTimeout(() => {
+                generateResponse();
+            }, 500);
+        }
+
+        startBtn.addEventListener('click', startDebate);
+        topicInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') startDebate();
+        });
+
+        // 添加消息到界面
+        function addMessage(speakerIdx, emojiContent) {
+            const speaker = speakers[speakerIdx];
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${speaker.side}`;
+            msgDiv.innerHTML = `
+                <div class="avatar">${speaker.avatar}</div>
+                <div class="content">${emojiContent}</div>
+            `;
+            chatList.appendChild(msgDiv);
+            
+            // 滚动到底部
+            chatContainer.scrollTo({
+                top: chatContainer.scrollHeight,
+                behavior: 'smooth'
+            });
+        }
+
+        // 调用API生成回复
+        async function generateResponse() {
+            if (!isRunning) return;
+
+            typingIndicator.classList.add('visible');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: MODEL,
+                        messages: conversationHistory,
+                        temperature: 0.9,
+                        max_tokens: 100
+                    })
+                });
+
+                const data = await response.json();
+                const emojiReply = data.choices[0].message.content.trim();
+
+                // 添加到界面
+                addMessage(currentSpeaker, emojiReply);
+
+                // 更新历史
+                conversationHistory.push({
+                    role: 'assistant',
+                    content: emojiReply
+                });
+
+                // 切换说话者并准备下一轮
+                currentSpeaker = 1 - currentSpeaker;
+                
+                // 保持历史记录不会无限增长（保留最近20轮）
+                if (conversationHistory.length > 22) {
+                    conversationHistory = [
+                        conversationHistory[0],
+                        ...conversationHistory.slice(-20)
+                    ];
+                }
+
+                // 添加用户角色的占位（让AI知道是谁在说话）
+                conversationHistory.push({
+                    role: 'user',
+                    content: `[${speakers[currentSpeaker].name}的发言]`
+                });
+
+                typingIndicator.classList.remove('visible');
+
+                // 随机间隔后下一轮（1.5-3秒）
+                const delay = 1500 + Math.random() * 1500;
+                setTimeout(generateResponse, delay);
+
+            } catch (error) {
+                console.error('API Error:', error);
+                // 出错后重试
+                setTimeout(generateResponse, 3000);
+            }
+        }
+
+        // 防止页面休眠（保持对话运行）
+        setInterval(() => {
+            if (isRunning) {
+                // 保持页面活跃
+                console.log('Debate running...');
+            }
+        }, 30000);
+    </script>
+</body>
+</html>
